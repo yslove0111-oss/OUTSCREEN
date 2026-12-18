@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#050914">
+<title>OUTSCREEN · 공간형 인터페이스</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#050914;color:#eaf6ff}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#10243a 0,#050914 65%)}
+#scene{position:fixed;inset:0;z-index:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;z-index:2;inset:0;pointer-events:none;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+.top{display:flex;justify-content:space-between;align-items:center;padding-top:12px}.brand{font-weight:800;letter-spacing:.18em;font-size:13px;color:#8eeaff}.status{font-size:11px;color:#9ab6c8;border:1px solid #29465c;border-radius:20px;padding:7px 10px;background:#071421bb}
+.panel{position:absolute;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border:1px solid #2a536a;border-radius:18px;background:#071421d9;backdrop-filter:blur(14px);padding:14px;pointer-events:auto;box-shadow:0 10px 40px #0008}
+.row{display:flex;gap:9px;align-items:center}.row+ .row{margin-top:10px}.hint{font-size:12px;line-height:1.55;color:#a8c5d6;flex:1}
+button{border:1px solid #3d819d;border-radius:12px;background:linear-gradient(135deg,#123c55,#0c2438);color:#e8faff;padding:11px 14px;font-weight:700;font-size:13px;min-height:42px}
+button.primary{background:linear-gradient(135deg,#087c9e,#14516d);border-color:#51c8e8}button:disabled{opacity:.45}
+#cameraPreview{position:fixed;right:14px;top:62px;width:104px;height:138px;object-fit:cover;transform:scaleX(-1);border-radius:12px;border:1px solid #3b7188;opacity:.72;display:none;z-index:1}
+#pointer{position:fixed;z-index:3;width:18px;height:18px;border:2px solid #8ef3ff;border-radius:50%;box-shadow:0 0 18px #43dfff;transform:translate(-50%,-50%);display:none;pointer-events:none}
+small{font-size:10px;color:#7094a9}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<video id="cameraPreview" autoplay playsinline muted></video>
+<div id="pointer"></div>
+<div class="hud">
+ <div class="top"><div class="brand">OUTSCREEN <small> / SPATIAL UI 0.3</small></div><div class="status" id="status">대기 중 · 터치 모드</div></div>
+ <section class="panel">
+  <div class="row"><div class="hint" id="hint">카메라를 켜면 손동작으로 3D 오브젝트를 조작할 수 있습니다. 검지를 움직여 회전하고 엄지와 검지를 붙여 선택하세요.</div></div>
+  <div class="row"><button class="primary" id="start">카메라 시작</button><button id="stop" disabled>종료</button><button id="reset">초기화</button></div>
+  <div class="row"><small>손 추적은 기기 성능과 조명에 영향을 받습니다. 카메라 영상은 브라우저 안에서 처리되며 서버로 전송하지 않습니다.</small></div>
+ </section>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
+const host=document.querySelector('#scene'),statusEl=document.querySelector('#status'),hint=document.querySelector('#hint'),video=document.querySelector('#cameraPreview'),pointer=document.querySelector('#pointer');
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x050914,.035);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);camera.position.set(0,0,8);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x000000,0);host.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0x83dfff,1.1));const light=new THREE.PointLight(0x26cfff,28,30);light.position.set(3,3,5);scene.add(light);
+const core=new THREE.Group();scene.add(core);
+const sphere=new THREE.Mesh(new THREE.IcosahedronGeometry(1.45,2),new THREE.MeshBasicMaterial({color:0x5ce5ff,wireframe:true,transparent:true,opacity:.72}));core.add(sphere);
+const inner=new THREE.Mesh(new THREE.IcosahedronGeometry(.78,1),new THREE.MeshBasicMaterial({color:0x1a8fbd,wireframe:true,transparent:true,opacity:.5}));core.add(inner);
+for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(2.05+i*.23,.008,8,180),new THREE.MeshBasicMaterial({color:i===1?0x6aafff:0x37dfff,transparent:true,opacity:.62}));ring.rotation.set(i*.8,i*.55,i*.35);core.add(ring)}
+const stars=new THREE.BufferGeometry(),pts=[];for(let i=0;i<500;i++)pts.push((Math.random()-.5)*24,(Math.random()-.5)*16,(Math.random()-.5)*16);stars.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));scene.add(new THREE.Points(stars,new THREE.PointsMaterial({color:0x6bbbd7,size:.018,transparent:true,opacity:.65})));
+let stream=null,landmarker=null,raf=0,lastVideoTime=-1,prevX=null,prevY=null,pinch=false,lastPinch=false,handCount=0,handDistance=null,baseScale=1;
+function animate(){raf=requestAnimationFrame(animate);core.rotation.y+=.0022;core.rotation.x+=.0008;renderer.render(scene,camera)}animate();
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))}addEventListener('resize',resize);
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+async function startCamera(){
+ try{
+  statusEl.textContent='카메라 준비 중';hint.textContent='카메라 권한을 확인하고 손 추적 모델을 불러오는 중입니다.';
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});video.srcObject=stream;video.style.display='block';await video.play();
+  const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+  const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  landmarker=await vision.HandLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+  document.querySelector('#start').disabled=true;document.querySelector('#stop').disabled=false;statusEl.textContent='손 추적 활성화';hint.textContent='검지 끝을 움직여 오브젝트를 회전하세요. 엄지와 검지를 붙이면 핀치 상태가 됩니다.';track();
+ }catch(e){console.error(e);statusEl.textContent='카메라 시작 실패';hint.textContent='카메라 권한, HTTPS 연결 및 인터넷을 확인하세요. 오류: '+(e?.message||e);stopCamera()}
+}
+function track(){if(!landmarker||video.readyState<2){raf=requestAnimationFrame(track);return}if(video.currentTime!==lastVideoTime){lastVideoTime=video.currentTime;const result=landmarker.detectForVideo(video,performance.now()),hands=result.landmarks||[];handCount=hands.length;
+ if(hands.length){const h=hands[0],tip=h[8],thumb=h[4],x=1-tip.x,y=tip.y;pointer.style.display='block';pointer.style.left=(x*innerWidth)+'px';pointer.style.top=(y*innerHeight)+'px';pinch=distance(tip,thumb)<.055;
+ if(prevX!==null&&!pinch){core.rotation.y+=(x-prevX)*5;core.rotation.x+=(y-prevY)*3}
+ if(pinch&&!lastPinch){hint.textContent='핀치 감지 · 손가락을 붙인 상태입니다.'}lastPinch=pinch;prevX=x;prevY=y;
+ if(hands.length>1){const d=distance(hands[0][8],hands[1][8]);if(handDistance!==null){const ratio=d/handDistance;baseScale=THREE.MathUtils.clamp(baseScale*ratio,.55,1.8);core.scale.setScalar(baseScale)}handDistance=d}else handDistance=null;
+ statusEl.textContent=hands.length+'개 손 감지'+(pinch?' · 핀치':'');
+ }else{pointer.style.display='none';prevX=prevY=null;handDistance=null;statusEl.textContent='손을 카메라에 보여주세요'}
+ }raf=requestAnimationFrame(track)}
+function stopCamera(){if(raf)cancelAnimationFrame(raf);raf=0;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(landmarker){landmarker.close();landmarker=null}video.srcObject=null;video.style.display='none';pointer.style.display='none';document.querySelector('#start').disabled=false;document.querySelector('#stop').disabled=true;statusEl.textContent='대기 중 · 터치 모드';}
+document.querySelector('#start').addEventListener('click',startCamera);document.querySelector('#stop').addEventListener('click',stopCamera);
+document.querySelector('#reset').addEventListener('click',()=>{core.rotation.set(0,0,0);baseScale=1;core.scale.setScalar(1);hint.textContent='초기화했습니다. 검지를 움직여 회전하고 양손 검지 사이를 벌리거나 좁혀 크기를 조절하세요.'});
+let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;core.rotation.y+=(e.clientX-drag.x)*.008;core.rotation.x+=(e.clientY-drag.y)*.008;drag={x:e.clientX,y:e.clientY}});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCamera()});addEventListener('pagehide',stopCamera);
+</script>
+</body>
+</html>
