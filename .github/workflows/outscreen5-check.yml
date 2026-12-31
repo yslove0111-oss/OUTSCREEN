@@ -23,7 +23,7 @@ jobs:
           import re
           from pathlib import Path
           html = Path("v5/index.html").read_text(encoding="utf-8")
-          match = re.search(r'<script\\b[^>]*type=["\\']module["\\'][^>]*>([\\s\\S]*?)</script>', html, re.I)
+          match = re.search(r"<script\\b[^>]*type=['\\\"]module['\\\"][^>]*>([\\s\\S]*?)</script>", html, re.I)
           if not match:
               raise SystemExit("Inline JavaScript module not found")
           Path("/tmp/outscreen5.mjs").write_text(match.group(1), encoding="utf-8")
