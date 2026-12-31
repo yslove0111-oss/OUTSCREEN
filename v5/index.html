@@ -46,7 +46,7 @@ const base=new THREE.Mesh(new THREE.PlaneGeometry(4.4,7.3),baseMat);base.rotatio
 const panelGroup=new THREE.Group();panelGroup.position.set(0,3.65,.025);rig.add(panelGroup);
 const panelGeo=new THREE.PlaneGeometry(4.4,3.8,1,1);
 const panelMat=new THREE.MeshBasicMaterial({color:0x55dfff,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false});
-const panel=new THREE.Mesh(panelGeo,panelMat);panel.rotation.x=-Math.PI/2;panel.position.set(0,1.9,0);panelGroup.add(panel);
+const panel=new THREE.Mesh(panelGeo,panelMat);panel.rotation.x=-Math.PI/2;panel.position.set(0,0,1.9);panelGroup.add(panel);
 const edgeMat=new THREE.MeshBasicMaterial({color:0x9af4ff});
 function edge(points){const g=new THREE.BufferGeometry().setFromPoints(points);const m=new THREE.Line(g,edgeMat);panelGroup.add(m)}
 edge([new THREE.Vector3(-2.2,0,0),new THREE.Vector3(2.2,0,0),new THREE.Vector3(2.2,3.8,0),new THREE.Vector3(-2.2,3.8,0),new THREE.Vector3(-2.2,0,0)]);
@@ -55,13 +55,13 @@ const grid=new THREE.GridHelper(18,36,0x28506a,0x142a3a);grid.position.z=-.09;ri
 const dots=new THREE.Group();rig.add(dots);for(let i=0;i<35;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),new THREE.MeshBasicMaterial({color:0x8cecff,transparent:true,opacity:.55}));m.position.set((Math.random()-.5)*4,(Math.random()-.5)*6.8,.06);dots.add(m)}
 const texture=new THREE.VideoTexture(ui.video);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
 const videoMat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,transparent:true,opacity:.88});
-const videoPanel=new THREE.Mesh(new THREE.PlaneGeometry(4.25,3.65),videoMat);videoPanel.rotation.x=-Math.PI/2;videoPanel.position.set(0,1.9,.018);panelGroup.add(videoPanel);videoPanel.visible=false;
+const videoPanel=new THREE.Mesh(new THREE.PlaneGeometry(4.25,3.65),videoMat);videoPanel.rotation.x=-Math.PI/2;videoPanel.position.set(0,0,1.9);panelGroup.add(videoPanel);videoPanel.visible=false;
 const content=new THREE.Group();panelGroup.add(content);
 const frameMat=new THREE.MeshBasicMaterial({color:0x7beeff,wireframe:true,transparent:true,opacity:.7});
-const object=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,2),frameMat);object.position.set(0,2.05,.08);content.add(object);
+const object=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,2),frameMat);object.position.set(0,0,2.05);content.add(object);
 const core=new THREE.Mesh(new THREE.SphereGeometry(.28,24,18),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85}));core.position.copy(object.position);content.add(core);
 const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=128;const ctx=labelCanvas.getContext('2d');ctx.fillStyle='#dffaff';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.fillText('OUTSCREEN / EXTENDED PLANE',256,78);
-const labelTex=new THREE.CanvasTexture(labelCanvas);const label=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:labelTex,transparent:true,side:THREE.DoubleSide}));label.rotation.x=-Math.PI/2;label.position.set(0,3.2,.03);panelGroup.add(label);
+const labelTex=new THREE.CanvasTexture(labelCanvas);const label=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:labelTex,transparent:true,side:THREE.DoubleSide}));label.rotation.x=-Math.PI/2;label.position.set(0,0,3.2);panelGroup.add(label);
 const settings={angle:90,depth:65,parallax:60,scale:100};let stream=null,sensorOn=false,baseBeta=null,baseGamma=null,tiltX=0,tiltY=0,targetX=0,targetY=0,installPrompt=null,waiting=null,drag=null;
 function say(s,error=false){ui.status.textContent=s;ui.status.style.color=error?'#ffaaaa':'#c1d4e3'}
 function apply(){for(const k of Object.keys(settings))settings[k]=+ui[k].value;$('angleOut').textContent=settings.angle+'°';$('depthOut').textContent=settings.depth;$('parallaxOut').textContent=settings.parallax;$('scaleOut').textContent=settings.scale+'%';panelGroup.rotation.x=THREE.MathUtils.degToRad(90-settings.angle);panelGroup.scale.setScalar(settings.scale/100);panelGroup.position.z=settings.depth/1000;draw()}
