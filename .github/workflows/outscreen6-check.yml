@@ -1,0 +1,40 @@
+name: OUTSCREEN 6 validation
+on:
+  push:
+    branches: [outscreen-6-max-popout]
+  pull_request:
+    paths:
+      - "v6/**"
+      - ".github/workflows/outscreen6-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and syntax-check browser module
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("v6/index.html").read_text(encoding="utf-8")
+          match = re.search(r"""<script\\b[^>]*type=["']module["'][^>]*>([\\s\\S]*?)</script>""", html, re.I)
+          if not match:
+              raise SystemExit("Inline JavaScript module not found")
+          Path("/tmp/outscreen6.mjs").write_text(match.group(1), encoding="utf-8")
+          required = ["getUserMedia", "DeviceOrientationEvent", "panelGroup.rotation.x", "settings.depth/65"]
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit("Missing expected implementation: " + ", ".join(missing))
+          PY
+          node --check /tmp/outscreen6.mjs
+      - name: Verify PWA files
+        run: |
+          test -s v6/manifest.json
+          test -s v6/service-worker.js
+          python -m json.tool v6/manifest.json >/dev/null
