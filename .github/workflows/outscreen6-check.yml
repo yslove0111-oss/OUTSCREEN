@@ -20,13 +20,17 @@ jobs:
       - name: Extract and syntax-check browser module
         run: |
           python - <<'PY'
-          import re
           from pathlib import Path
           html = Path("v6/index.html").read_text(encoding="utf-8")
-          match = re.search(r"""<script\\b[^>]*type=["']module["'][^>]*>([\\s\\S]*?)</script>""", html, re.I)
-          if not match:
+          marker = '<script type="module">'
+          start = html.find(marker)
+          if start < 0:
               raise SystemExit("Inline JavaScript module not found")
-          Path("/tmp/outscreen6.mjs").write_text(match.group(1), encoding="utf-8")
+          start += len(marker)
+          end = html.find("</script>", start)
+          if end < 0:
+              raise SystemExit("Inline JavaScript module end not found")
+          Path("/tmp/outscreen6.mjs").write_text(html[start:end], encoding="utf-8")
           required = ["getUserMedia", "DeviceOrientationEvent", "panelGroup.rotation.x", "settings.depth/65"]
           missing = [item for item in required if item not in html]
           if missing:
