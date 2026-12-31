@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "OUTSCREEN 4",
+  "short_name": "OUTSCREEN",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#05070b",
+  "background_color": "#05070b",
+  "description": "카메라 영상에 깊이감과 시차를 더하는 공간형 인터페이스",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
