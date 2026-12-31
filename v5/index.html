@@ -49,13 +49,13 @@ const panelMat=new THREE.MeshBasicMaterial({color:0x55dfff,transparent:true,opac
 const panel=new THREE.Mesh(panelGeo,panelMat);panel.rotation.x=Math.PI/2;panel.position.set(0,0,1.9);panelGroup.add(panel);
 const edgeMat=new THREE.MeshBasicMaterial({color:0x9af4ff});
 function edge(points){const g=new THREE.BufferGeometry().setFromPoints(points);const m=new THREE.Line(g,edgeMat);panelGroup.add(m)}
-edge([new THREE.Vector3(-2.2,0,0),new THREE.Vector3(2.2,0,0),new THREE.Vector3(2.2,3.8,0),new THREE.Vector3(-2.2,3.8,0),new THREE.Vector3(-2.2,0,0)]);
+edge([new THREE.Vector3(-2.2,0,0),new THREE.Vector3(2.2,0,0),new THREE.Vector3(2.2,0,3.8),new THREE.Vector3(-2.2,0,3.8),new THREE.Vector3(-2.2,0,0)]);
 const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,4.5,20),new THREE.MeshBasicMaterial({color:0x69efff}));hinge.rotation.z=Math.PI/2;hinge.position.set(0,0,0);panelGroup.add(hinge);
 const grid=new THREE.GridHelper(18,36,0x28506a,0x142a3a);grid.position.z=-.09;rig.add(grid);
 const dots=new THREE.Group();rig.add(dots);for(let i=0;i<35;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),new THREE.MeshBasicMaterial({color:0x8cecff,transparent:true,opacity:.55}));m.position.set((Math.random()-.5)*4,(Math.random()-.5)*6.8,.06);dots.add(m)}
 const texture=new THREE.VideoTexture(ui.video);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
 const videoMat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,transparent:true,opacity:.88});
-const videoPanel=new THREE.Mesh(new THREE.PlaneGeometry(4.25,3.65),videoMat);videoPanel.rotation.x=Math.PI/2;videoPanel.position.set(0,0,1.9);panelGroup.add(videoPanel);videoPanel.visible=false;
+const videoPanel=new THREE.Mesh(new THREE.PlaneGeometry(4.25,3.65),videoMat);videoPanel.rotation.x=Math.PI/2;videoPanel.position.set(0,-.012,1.9);panelGroup.add(videoPanel);videoPanel.visible=false;
 const content=new THREE.Group();panelGroup.add(content);
 const frameMat=new THREE.MeshBasicMaterial({color:0x7beeff,wireframe:true,transparent:true,opacity:.7});
 const object=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,2),frameMat);object.position.set(0,0,2.05);content.add(object);
@@ -64,7 +64,7 @@ const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCa
 const labelTex=new THREE.CanvasTexture(labelCanvas);const label=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:labelTex,transparent:true,side:THREE.DoubleSide}));label.rotation.x=Math.PI/2;label.position.set(0,0,3.2);panelGroup.add(label);
 const settings={angle:90,depth:65,parallax:60,scale:100};let stream=null,sensorOn=false,baseBeta=null,baseGamma=null,tiltX=0,tiltY=0,targetX=0,targetY=0,installPrompt=null,waiting=null,drag=null;
 function say(s,error=false){ui.status.textContent=s;ui.status.style.color=error?'#ffaaaa':'#c1d4e3'}
-function apply(){for(const k of Object.keys(settings))settings[k]=+ui[k].value;$('angleOut').textContent=settings.angle+'°';$('depthOut').textContent=settings.depth;$('parallaxOut').textContent=settings.parallax;$('scaleOut').textContent=settings.scale+'%';panelGroup.rotation.x=THREE.MathUtils.degToRad(settings.angle-90);panelGroup.scale.setScalar(settings.scale/100);panelGroup.position.z=settings.depth/1000;draw()}
+function apply(){for(const k of Object.keys(settings))settings[k]=+ui[k].value;$('angleOut').textContent=settings.angle+'°';$('depthOut').textContent=settings.depth;$('parallaxOut').textContent=settings.parallax;$('scaleOut').textContent=settings.scale+'%';panelGroup.rotation.x=THREE.MathUtils.degToRad(settings.angle-90);panelGroup.scale.setScalar(settings.scale/100);panelGroup.position.z=settings.depth/1000;}
 ['angle','depth','parallax','scale'].forEach(k=>ui[k].addEventListener('input',apply));
 function resize(){const w=ui.stage.clientWidth,h=ui.stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener('resize',resize);
 function draw(){const p=settings.parallax/100;camera.position.x=THREE.MathUtils.lerp(camera.position.x,targetX*p,0.14);camera.position.y=THREE.MathUtils.lerp(camera.position.y,-9+targetY*p,0.14);camera.lookAt(target);object.rotation.x+=.003;object.rotation.y+=.006;core.rotation.y-=.009;renderer.render(scene,camera);requestAnimationFrame(draw)}
@@ -80,5 +80,5 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;ui
 ui.update.addEventListener('click',()=>waiting?.postMessage({type:'SKIP_WAITING'}));
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js').then(reg=>{if(reg.waiting){waiting=reg.waiting;ui.update.hidden=false}reg.addEventListener('updatefound',()=>{const w=reg.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){waiting=w;ui.update.hidden=false;say('새 버전이 준비됐습니다. 업데이트를 적용하세요.')}})});navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload())}).catch(()=>say('오프라인 기능 등록 실패',true))}
 function net(){$('net').textContent=navigator.onLine?'온라인':'오프라인'}addEventListener('online',net);addEventListener('offline',net);addEventListener('pagehide',()=>stream?.getTracks().forEach(t=>t.stop()));
-resize();apply();net();
+resize();apply();net();draw();
 </script></body></html>
