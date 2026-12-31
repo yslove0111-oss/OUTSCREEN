@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050811"><meta name="description" content="OUTSCREEN 6 — 최대 돌출감과 시인성을 강화한 시점 기반 착시 실험">
+<link rel="manifest" href="./manifest.json"><link rel="icon" href="../v4/icons/icon.svg"><title>OUTSCREEN 6 — MAX POP-OUT</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"Noto Sans KR",sans-serif;background:#050811;color:#eef8ff;--cyan:#59e8ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050811}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{height:48px;flex:none;display:flex;align-items:center;padding:0 15px;gap:10px}h1{font-size:16px;letter-spacing:.13em;margin:0}h1 b{color:var(--cyan)}#net{margin-left:auto;color:#a8e9c4;font-size:11px}
+#stage{position:relative;flex:1;min-height:180px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#244b64 0,#0a1422 48%,#010207 100%);touch-action:none}
+#view{width:100%;height:100%;display:block;touch-action:none}
+#legend{position:absolute;left:12px;top:10px;padding:7px 9px;border:1px solid #34546b;border-radius:9px;background:#07111dcc;color:#c7e5f2;font-size:10px;pointer-events:none}
+#panel{flex:none;max-height:44vh;overflow:auto;background:#0d1520;border-top:1px solid #283b4c;padding:10px 13px calc(12px + env(safe-area-inset-bottom))}
+.row{display:flex;gap:7px;flex-wrap:wrap}button{border:1px solid #34495b;border-radius:10px;background:#182534;color:#f3faff;padding:10px 12px;min-height:40px;font-weight:650;font-size:12px}button.primary{background:linear-gradient(135deg,#55e7ff,#8294ff);border:0;color:#06121b}button:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;margin-top:9px}label{font-size:11px;color:#aebdca}label b{float:right;color:white}input[type=range]{width:100%;height:26px;accent-color:var(--cyan)}
+#status{font-size:11px;color:#c1d4e3;margin-top:8px;line-height:1.45;white-space:pre-wrap}
+#video{display:none}
+small{color:#8ea4b7;font-size:10px}
+</style></head><body>
+<header><h1>OUTSCREEN <b>6</b> / MAX POP-OUT</h1><div id="net">연결 확인 중</div></header>
+<main id="stage"><canvas id="view"></canvas><div id="legend">가상 화면 평면 + 수직 확장 평면 · 90°</div></main>
+<section id="panel">
+<div class="row"><button id="camera" class="primary">카메라 시작</button><button id="sensor">시점 센서 켜기</button><button id="calibrate" disabled>시점 기준 잡기</button><button id="reset">초기화</button><button id="install" hidden>앱 설치</button><button id="update" hidden>업데이트 적용</button></div>
+<div class="grid">
+<label>확장 각도 <b id="angleOut">90°</b><input id="angle" type="range" min="45" max="90" value="90"></label>
+<label>돌출 깊이 <b id="depthOut">150</b><input id="depth" type="range" min="50" max="200" value="150"></label>
+<label>시점 반응 <b id="parallaxOut">60</b><input id="parallax" type="range" min="0" max="100" value="60"></label>
+<label>착시 크기 <b id="scaleOut">155%</b><input id="scale" type="range" min="80" max="190" value="155"></label>
+</div>
+<div id="status" role="status" aria-live="polite">준비 완료. 3D 장면에서 화면 위쪽 가장자리에 연결된 수직 평면을 확인하세요.</div>
+<small>이 버전은 액정 밖으로 빛을 투사하지 않습니다. 화면 내부의 원근·시점 착시를 검증하는 실험 버전입니다. 카메라 영상은 기기 안에서만 사용합니다.</small>
+</section>
+<video id="video" autoplay playsinline muted></video>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
+const $=id=>document.getElementById(id),ui={canvas:$('view'),stage:$('stage'),video:$('video'),camera:$('camera'),sensor:$('sensor'),calibrate:$('calibrate'),update:$('update'),install:$('install'),status:$('status'),angle:$('angle'),depth:$('depth'),parallax:$('parallax'),scale:$('scale')};
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x050811);scene.fog=new THREE.Fog(0x050811,15,35);
+const renderer=new THREE.WebGLRenderer({canvas:ui.canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;
+const camera=new THREE.PerspectiveCamera(31,1,.1,100);const target=new THREE.Vector3(0,1.45,0);camera.position.set(0,-8.2,7.1);camera.lookAt(target);
+scene.add(new THREE.HemisphereLight(0x9bdfff,0x10182b,2));const key=new THREE.DirectionalLight(0x70eaff,2.3);key.position.set(-3,-5,9);scene.add(key);
+const rig=new THREE.Group();scene.add(rig);
+const baseMat=new THREE.MeshStandardMaterial({color:0x13283a,metalness:.35,roughness:.45,side:THREE.DoubleSide});
+const base=new THREE.Mesh(new THREE.PlaneGeometry(4.4,7.3),baseMat);base.rotation.x=0;base.position.set(0,0,0);rig.add(base);
+// The extension is a distinct 3D plane hinged to the far edge of the base plane.
+const panelGroup=new THREE.Group();panelGroup.position.set(0,3.65,.025);rig.add(panelGroup);
+const panelGeo=new THREE.PlaneGeometry(4.4,3.8,1,1);
+const panelMat=new THREE.MeshBasicMaterial({color:0x55dfff,transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false});
+const panel=new THREE.Mesh(panelGeo,panelMat);panel.rotation.x=Math.PI/2;panel.position.set(0,0,1.9);panelGroup.add(panel);
+const edgeMat=new THREE.MeshBasicMaterial({color:0xffffff});
+function edge(points){const g=new THREE.BufferGeometry().setFromPoints(points);const m=new THREE.Line(g,edgeMat);panelGroup.add(m)}
+edge([new THREE.Vector3(-2.2,0,0),new THREE.Vector3(2.2,0,0),new THREE.Vector3(2.2,0,3.8),new THREE.Vector3(-2.2,0,3.8),new THREE.Vector3(-2.2,0,0)]);
+const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,4.5,20),new THREE.MeshBasicMaterial({color:0x69efff}));hinge.rotation.z=Math.PI/2;hinge.position.set(0,0,0);panelGroup.add(hinge);
+const grid=new THREE.GridHelper(18,36,0x28506a,0x142a3a);grid.position.z=-.09;rig.add(grid);
+const dots=new THREE.Group();rig.add(dots);for(let i=0;i<35;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),new THREE.MeshBasicMaterial({color:0x8cecff,transparent:true,opacity:.55}));m.position.set((Math.random()-.5)*4,(Math.random()-.5)*6.8,.06);dots.add(m)}
+const texture=new THREE.VideoTexture(ui.video);texture.colorSpace=THREE.SRGBColorSpace;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
+const videoMat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,transparent:true,opacity:.88});
+const videoPanel=new THREE.Mesh(new THREE.PlaneGeometry(4.25,3.65),videoMat);videoPanel.rotation.x=Math.PI/2;videoPanel.position.set(0,-.012,1.9);panelGroup.add(videoPanel);videoPanel.visible=false;
+const content=new THREE.Group();panelGroup.add(content);
+const shellMat=new THREE.MeshStandardMaterial({color:0x27cfff,emissive:0x087da8,emissiveIntensity:1.8,metalness:.28,roughness:.18,transparent:true,opacity:.94});
+const object=new THREE.Mesh(new THREE.IcosahedronGeometry(.92,2),shellMat);object.position.set(0,0,4.25);content.add(object);
+const wire=new THREE.LineSegments(new THREE.EdgesGeometry(object.geometry),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.98}));wire.position.copy(object.position);content.add(wire);
+const core=new THREE.Mesh(new THREE.SphereGeometry(.34,32,24),new THREE.MeshBasicMaterial({color:0xffffff}));core.position.copy(object.position);content.add(core);
+const halo=new THREE.Mesh(new THREE.TorusGeometry(1.28,.035,12,96),new THREE.MeshBasicMaterial({color:0x9af7ff}));halo.position.copy(object.position);halo.rotation.x=.55;content.add(halo);
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.055,.12,4.0,20),new THREE.MeshBasicMaterial({color:0x42dfff,transparent:true,opacity:.8}));beam.rotation.x=Math.PI/2;beam.position.set(0,0,2.1);content.add(beam);
+const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=128;const ctx=labelCanvas.getContext('2d');ctx.fillStyle='#dffaff';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.fillText('MAXIMUM POP-OUT / 90 DEG',256,78);
+const labelTex=new THREE.CanvasTexture(labelCanvas);const label=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:labelTex,transparent:true,side:THREE.DoubleSide}));label.rotation.x=Math.PI/2;label.position.set(0,0,6.25);panelGroup.add(label);
+const settings={angle:90,depth:65,parallax:60,scale:100};let stream=null,sensorOn=false,baseBeta=null,baseGamma=null,tiltX=0,tiltY=0,targetX=0,targetY=0,installPrompt=null,waiting=null,drag=null;
+function say(s,error=false){ui.status.textContent=s;ui.status.style.color=error?'#ffaaaa':'#c1d4e3'}
+function apply(){for(const k of Object.keys(settings))settings[k]=+ui[k].value;$('angleOut').textContent=settings.angle+'°';$('depthOut').textContent=settings.depth;$('parallaxOut').textContent=settings.parallax;$('scaleOut').textContent=settings.scale+'%';panelGroup.rotation.x=THREE.MathUtils.degToRad(settings.angle-90);panelGroup.scale.set(settings.scale/100,settings.scale/100,settings.depth/65);panelGroup.position.z=.035;}
+['angle','depth','parallax','scale'].forEach(k=>ui[k].addEventListener('input',apply));
+function resize(){const w=ui.stage.clientWidth,h=ui.stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener('resize',resize);
+function draw(){const p=settings.parallax/100;camera.position.x=THREE.MathUtils.lerp(camera.position.x,targetX*p,0.14);camera.position.y=THREE.MathUtils.lerp(camera.position.y,-9+targetY*p,0.14);camera.lookAt(target);object.rotation.x+=.002;object.rotation.y+=.004;wire.rotation.copy(object.rotation);core.rotation.y-=.006;halo.rotation.z+=.003;renderer.render(scene,camera);requestAnimationFrame(draw)}
+function orientation(ev){if(ev.beta==null||ev.gamma==null)return;if(baseBeta===null){baseBeta=ev.beta;baseGamma=ev.gamma}targetX=THREE.MathUtils.clamp((ev.gamma-baseGamma)*.055,-1.8,1.8);targetY=THREE.MathUtils.clamp((ev.beta-baseBeta)*.035,-1.2,1.2)}
+ui.camera.addEventListener('click',async()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;ui.video.srcObject=null;videoPanel.visible=false;ui.camera.textContent='카메라 시작';say('카메라를 중지했습니다.');return}if(!navigator.mediaDevices?.getUserMedia){say('이 브라우저에서 카메라를 사용할 수 없습니다.',true);return}ui.camera.disabled=true;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});ui.video.srcObject=stream;await ui.video.play();videoPanel.visible=true;ui.camera.textContent='카메라 중지';say('카메라 영상이 수직 가상 평면에 표시됩니다. 영상은 전송되지 않습니다.')}catch(e){say('카메라 시작 실패: '+(e.name||e.message),true)}finally{ui.camera.disabled=false}});
+ui.sensor.addEventListener('click',async()=>{if(sensorOn){removeEventListener('deviceorientation',orientation);sensorOn=false;baseBeta=baseGamma=null;ui.sensor.textContent='시점 센서 켜기';ui.calibrate.disabled=true;say('시점 센서를 껐습니다.');return}try{if(typeof DeviceOrientationEvent==='undefined')throw new Error('센서 미지원');if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')throw new Error('센서 권한 거부');addEventListener('deviceorientation',orientation);sensorOn=true;ui.sensor.textContent='시점 센서 끄기';ui.calibrate.disabled=false;say('기기를 천천히 기울여 시점 변화를 확인하세요.')}catch(e){say('센서 시작 실패: '+e.message,true)}});
+ui.calibrate.addEventListener('click',()=>{baseBeta=baseGamma=null;targetX=targetY=0;say('현재 기기 방향을 기준으로 다시 설정합니다.')});
+ui.stage.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,px:camera.position.x,py:camera.position.y};ui.stage.setPointerCapture(e.pointerId)});
+ui.stage.addEventListener('pointermove',e=>{if(!drag)return;targetX=THREE.MathUtils.clamp(drag.px+(e.clientX-drag.x)*.012,-1.8,1.8);targetY=THREE.MathUtils.clamp((e.clientY-drag.y)*.008,-1.2,1.2)});
+function end(){drag=null}ui.stage.addEventListener('pointerup',end);ui.stage.addEventListener('pointercancel',end);
+$('reset').addEventListener('click',()=>{targetX=targetY=0;ui.angle.value=90;ui.depth.value=150;ui.parallax.value=60;ui.scale.value=155;apply();say('착시 설정을 초기화했습니다.')});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;ui.install.hidden=false});ui.install.addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();say((await installPrompt.userChoice).outcome==='accepted'?'설치 요청을 보냈습니다.':'설치를 취소했습니다.');installPrompt=null;ui.install.hidden=true});addEventListener('appinstalled',()=>say('OUTSCREEN 6 설치 완료'));
+ui.update.addEventListener('click',()=>waiting?.postMessage({type:'SKIP_WAITING'}));
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js').then(reg=>{if(reg.waiting){waiting=reg.waiting;ui.update.hidden=false}reg.addEventListener('updatefound',()=>{const w=reg.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){waiting=w;ui.update.hidden=false;say('새 버전이 준비됐습니다. 업데이트를 적용하세요.')}})});navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload())}).catch(()=>say('오프라인 기능 등록 실패',true))}
+function net(){$('net').textContent=navigator.onLine?'온라인':'오프라인'}addEventListener('online',net);addEventListener('offline',net);addEventListener('pagehide',()=>stream?.getTracks().forEach(t=>t.stop()));
+resize();apply();net();draw();
+</script></body></html>

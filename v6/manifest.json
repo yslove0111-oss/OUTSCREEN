@@ -1,0 +1,14 @@
+{
+  "id":"./",
+  "name":"OUTSCREEN 6 — MAX POP-OUT",
+  "short_name":"OUTSCREEN 6",
+  "lang":"ko",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "orientation":"any",
+  "theme_color":"#050811",
+  "background_color":"#050811",
+  "icons":[{"src":"../v4/icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}],
+  "description":"화면 가장자리의 수직 확장 착시를 위한 최대 돌출감·시인성 실험"
+}
