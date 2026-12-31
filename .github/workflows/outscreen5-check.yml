@@ -1,5 +1,7 @@
 name: OUTSCREEN 5 validation
 on:
+  push:
+    branches: [outscreen-5-illusion]
   pull_request:
     paths:
       - "v5/**"
