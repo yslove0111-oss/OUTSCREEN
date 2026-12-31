@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#05070b">
+<meta name="description" content="OUTSCREEN 4 - 카메라 영상에 깊이감과 시차를 더하는 공간형 인터페이스">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<title>OUTSCREEN 4</title>
+<style>
+:root{color-scheme:dark;--bg:#05070b;--panel:#101720;--line:#293747;--cyan:#58e7ff;--sub:#aab9c8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#f4f8fc;font-family:system-ui,"Noto Sans KR",sans-serif}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{height:48px;display:flex;align-items:center;padding:0 15px;gap:10px}
+h1{font-size:17px;letter-spacing:.14em;margin:0}h1 span{color:var(--cyan)}
+#net{margin-left:auto;font-size:11px;color:#9de9bc;border:1px solid var(--line);border-radius:20px;padding:5px 9px}
+#stage{position:relative;flex:1;min-height:180px;overflow:hidden;touch-action:none;perspective:900px;perspective-origin:50% 48%;background:radial-gradient(ellipse at 50% 70%,#123348 0,transparent 55%),radial-gradient(ellipse at 50% 30%,#171432 0,transparent 60%),#030509}
+#floor{position:absolute;left:8%;right:8%;bottom:7%;height:75px;border-radius:50%;background:radial-gradient(ellipse, #43dfff66,transparent 70%);filter:blur(12px)}
+#wrap{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#card{position:relative;width:min(78vw,420px);height:min(62vh,520px);max-height:95%;transform-style:preserve-3d;will-change:transform}
+.layer{position:absolute;inset:0;border-radius:22px;pointer-events:none}
+#back{border:1px solid #58e7ff88;background:linear-gradient(145deg,#58e7ff22,#806cff12)}
+#screen{position:absolute;inset:0;overflow:hidden;border-radius:22px;background:#080c12;border:1px solid #d9f8ff55;box-shadow:0 24px 65px #000c,inset 0 0 25px #58e7ff22}
+video{width:100%;height:100%;object-fit:cover;display:block;background:radial-gradient(circle,#142b3a,#05070b)}
+#placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:22px;color:var(--sub);line-height:1.6;font-size:13px}
+#placeholder b{display:block;color:white;font-size:18px;margin-bottom:6px}
+#glare{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 34%,#fff3 49%,transparent 63%);background-size:220% 220%;mix-blend-mode:screen}
+#frame{border:2px solid #58e7ffbb;box-shadow:0 0 25px #58e7ff55,inset 0 0 20px #58e7ff22}
+#hint{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#c3d5e4;font-size:11px;text-shadow:0 1px 5px #000}
+#panel{background:var(--panel);border-top:1px solid var(--line);padding:10px 13px calc(12px + env(safe-area-inset-bottom));max-height:47vh;overflow:auto}
+.row{display:flex;gap:7px;flex-wrap:wrap}
+button{border:1px solid var(--line);border-radius:11px;background:#19232e;color:white;padding:10px 12px;font-weight:650;font-size:13px;min-height:40px}
+button.primary{background:linear-gradient(135deg,#58e7ff,#827aff);color:#031019;border:0}
+button:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 14px;margin-top:10px}
+label{font-size:12px;color:var(--sub)}label b{float:right;color:#fff;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:30px;accent-color:var(--cyan)}
+.check{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px}
+#status{font-size:12px;color:#c1d3e2;line-height:1.45;margin-top:9px;white-space:pre-wrap}
+details{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.6}summary{color:#fff;font-weight:700;padding:5px 0}
+@media(max-height:700px){#panel{max-height:43vh}#card{height:min(54vh,430px)}}
+</style>
+</head>
+<body>
+<header><h1>OUTSCREEN <span>4</span></h1><div id="net">온라인</div></header>
+<main id="stage">
+<div id="floor"></div><div id="wrap"><div id="card">
+<div id="back" class="layer"></div><div id="screen"><video id="video" autoplay playsinline muted></video><div id="placeholder"><div><b>카메라가 꺼져 있습니다</b>아래 카메라 시작을 눌러 주세요.<br>영상은 이 기기 안에서만 표시됩니다.</div></div><div id="glare"></div></div><div id="frame" class="layer"></div>
+</div></div><div id="hint">한 손가락: 이동 · 두 손가락: 확대/회전</div>
+</main>
+<section id="panel">
+<div class="row">
+<button id="camera" class="primary">카메라 시작</button><button id="sensor">방향 센서 켜기</button><button id="calibrate" disabled>센서 기준 잡기</button><button id="reset">화면 초기화</button><button id="install" hidden>앱 설치</button><button id="update" hidden>업데이트 적용</button>
+</div>
+<div class="grid">
+<label>기준 각도 0°~90° <b id="angleOut">62°</b><input id="angle" type="range" min="0" max="90" value="62"></label>
+<label>깊이감 <b id="depthOut">55</b><input id="depth" type="range" min="0" max="100" value="55"></label>
+<label>시차 효과 <b id="parallaxOut">55</b><input id="parallax" type="range" min="0" max="100" value="55"></label>
+<label>확대/축소 <b id="zoomOut">100%</b><input id="zoom" type="range" min="50" max="220" value="100"></label>
+</div>
+<label class="check"><input id="free" type="checkbox"> 자유 각도 조절</label>
+<div class="grid" id="freeGrid" hidden>
+<label>앞뒤 기울기 X <b id="xOut">-18°</b><input id="x" type="range" min="-65" max="65" value="-18"></label>
+<label>좌우 기울기 Y <b id="yOut">0°</b><input id="y" type="range" min="-65" max="65" value="0"></label>
+</div>
+<div id="status" role="status" aria-live="polite">준비됐습니다. 카메라 시작을 누르세요.</div>
+<details><summary>사용법과 안내</summary>
+<p>기준 각도 90°는 화면이 정면으로 서는 설정이며 0°에 가까울수록 뒤로 눕습니다. 깊이감과 시차로 층이 분리된 듯한 효과를 만듭니다.</p>
+<p>한 손가락으로 화면을 이동하고 두 손가락으로 확대·축소와 회전을 합니다. 방향 센서를 켜면 휴대폰 기울기에 반응합니다.</p>
+<p>실제 공중 홀로그램이나 액정 밖으로 빛을 투사하는 기능은 아닙니다. 카메라 영상에 원근감·그림자·시차를 적용하는 화면 착시입니다. 카메라 영상은 서버로 전송하지 않습니다.</p>
+</details>
+</section>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),e={stage:$("stage"),card:$("card"),video:$("video"),placeholder:$("placeholder"),back:$("back"),frame:$("frame"),glare:$("glare"),floor:$("floor"),status:$("status"),camera:$("camera"),sensor:$("sensor"),calibrate:$("calibrate"),install:$("install"),update:$("update"),angle:$("angle"),depth:$("depth"),parallax:$("parallax"),zoom:$("zoom"),free:$("free"),freeGrid:$("freeGrid"),x:$("x"),y:$("y")};
+const defaults={angle:62,depth:55,parallax:55,zoom:100,free:false,x:-18,y:0};let cfg={...defaults},view={x:0,y:0,scale:1,rot:0},stream=null,installPrompt=null,waiting=null,orientation={on:false,baseB:null,baseG:null,x:0,y:0,tx:0,ty:0};
+try{cfg={...defaults,...JSON.parse(localStorage.getItem("outscreen4-settings")||"{}")}}catch{}
+function say(s,error=false){e.status.textContent=s;e.status.style.color=error?"#ffaaaa":"#c1d3e2"}
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+function draw(){
+ orientation.x+=(orientation.tx-orientation.x)*.14;orientation.y+=(orientation.ty-orientation.y)*.14;
+ let rx=cfg.free?cfg.x:-(90-cfg.angle)*.78,ry=cfg.free?cfg.y:0;
+ if(orientation.on){rx=clamp(rx+orientation.x,-75,75);ry=clamp(ry+orientation.y,-75,75)}
+ const z=view.scale*cfg.zoom/100,d=cfg.depth*.55,p=cfg.parallax/100;
+ e.card.style.transform=`translate(${view.x}px,${view.y}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${view.rot}deg) scale(${z})`;
+ e.back.style.transform=`translateZ(${-d}px) translate(${ry*.35}px,${-rx*.35}px)`;
+ e.frame.style.transform=`translateZ(${d}px)`;
+ e.video.style.transform=`scale(1.08) translate(${-ry*.28*p}px,${rx*.28*p}px)`;
+ e.glare.style.backgroundPosition=`${50+ry*1.6}% ${50-rx*1.2}%`;
+ e.floor.style.transform=`translateX(${ry*1.4}px) scaleX(${1+cfg.depth/260})`;
+ e.floor.style.opacity=String(.45+cfg.depth/180);
+}
+function sync(){
+ for(const k of ["angle","depth","parallax","zoom","x","y"])e[k].value=cfg[k];
+ e.free.checked=cfg.free;e.freeGrid.hidden=!cfg.free;
+ $("angleOut").textContent=cfg.angle+"°";$("depthOut").textContent=cfg.depth;$("parallaxOut").textContent=cfg.parallax;$("zoomOut").textContent=cfg.zoom+"%";$("xOut").textContent=cfg.x+"°";$("yOut").textContent=cfg.y+"°";
+}
+function changed(){cfg={angle:+e.angle.value,depth:+e.depth.value,parallax:+e.parallax.value,zoom:+e.zoom.value,free:e.free.checked,x:+e.x.value,y:+e.y.value};try{localStorage.setItem("outscreen4-settings",JSON.stringify(cfg))}catch{}sync();draw()}
+["angle","depth","parallax","zoom","x","y"].forEach(k=>e[k].addEventListener("input",changed));e.free.addEventListener("change",changed);
+e.camera.addEventListener("click",async()=>{
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;e.video.srcObject=null;e.placeholder.hidden=false;e.camera.textContent="카메라 시작";say("카메라를 껐습니다.");return}
+ if(!isSecureContext||!navigator.mediaDevices?.getUserMedia){say("카메라는 HTTPS 주소에서만 사용할 수 있습니다.",true);return}
+ e.camera.disabled=true;say("카메라 권한을 확인하고 있습니다.");
+ try{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})}catch{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}e.video.srcObject=stream;await e.video.play();e.placeholder.hidden=true;e.camera.textContent="카메라 중지";say("카메라가 켜졌습니다. 영상은 외부로 전송되지 않습니다.")}
+ catch(err){say("카메라 시작 실패 ("+(err.name||"오류")+"). 브라우저의 카메라 권한을 확인하세요.",true)}finally{e.camera.disabled=false}
+});
+$("reset").addEventListener("click",()=>{view={x:0,y:0,scale:1,rot:0};draw();say("화면 위치와 확대·회전을 초기화했습니다.")});
+function orient(ev){if(ev.beta==null||ev.gamma==null)return;if(orientation.baseB==null){orientation.baseB=ev.beta;orientation.baseG=ev.gamma}orientation.tx=clamp((ev.beta-orientation.baseB)*.55,-28,28);orientation.ty=clamp((ev.gamma-orientation.baseG)*.65,-32,32);draw()}
+e.sensor.addEventListener("click",async()=>{
+ if(orientation.on){removeEventListener("deviceorientation",orient);orientation={on:false,baseB:null,baseG:null,x:0,y:0,tx:0,ty:0};e.sensor.textContent="방향 센서 켜기";e.sensor.setAttribute("aria-pressed","false");e.calibrate.disabled=true;draw();say("방향 센서를 껐습니다.");return}
+ if(typeof DeviceOrientationEvent==="undefined"){say("이 브라우저에서 방향 센서를 지원하지 않습니다.",true);return}
+ try{if(typeof DeviceOrientationEvent.requestPermission==="function"&&await DeviceOrientationEvent.requestPermission()!=="granted"){say("방향 센서 권한이 거부됐습니다.",true);return}}catch{say("방향 센서 권한을 확인하지 못했습니다.",true);return}
+ orientation.on=true;orientation.baseB=null;orientation.baseG=null;addEventListener("deviceorientation",orient);e.sensor.textContent="방향 센서 끄기";e.sensor.setAttribute("aria-pressed","true");e.calibrate.disabled=false;say("휴대폰을 기울여 보세요.")
+});
+e.calibrate.addEventListener("click",()=>{orientation.baseB=null;orientation.baseG=null;orientation.tx=orientation.ty=0;say("현재 자세를 센서 기준으로 다시 잡습니다.")});
+const pts=new Map();let gesture=null;const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),ang=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+e.stage.addEventListener("pointerdown",ev=>{e.stage.setPointerCapture(ev.pointerId);pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});if(pts.size===1)gesture={type:"pan",x:ev.clientX,y:ev.clientY,px:view.x,py:view.y};else if(pts.size===2){const [a,b]=[...pts.values()];gesture={type:"pinch",d:dist(a,b),a:ang(a,b),s:view.scale,r:view.rot}}});
+e.stage.addEventListener("pointermove",ev=>{if(!pts.has(ev.pointerId)||!gesture)return;pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});if(gesture.type==="pan"&&pts.size===1){view.x=gesture.px+ev.clientX-gesture.x;view.y=gesture.py+ev.clientY-gesture.y}else if(gesture.type==="pinch"&&pts.size>=2){const [a,b]=[...pts.values()];if(gesture.d>0)view.scale=clamp(gesture.s*dist(a,b)/gesture.d,.35,3.2);view.rot=gesture.r+ang(a,b)-gesture.a}draw()});
+function end(ev){pts.delete(ev.pointerId);if(pts.size===1){const p=[...pts.values()][0];gesture={type:"pan",x:p.x,y:p.y,px:view.x,py:view.y}}else if(!pts.size)gesture=null}
+e.stage.addEventListener("pointerup",end);e.stage.addEventListener("pointercancel",end);
+addEventListener("beforeinstallprompt",ev=>{ev.preventDefault();installPrompt=ev;e.install.hidden=false});
+e.install.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();const choice=await installPrompt.userChoice;say(choice.outcome==="accepted"?"설치를 시작했습니다.":"설치를 취소했습니다.");installPrompt=null;e.install.hidden=true});
+addEventListener("appinstalled",()=>{e.install.hidden=true;say("OUTSCREEN 4 설치가 완료됐습니다.")});
+e.update.addEventListener("click",()=>waiting?.postMessage({type:"SKIP_WAITING"}));
+if("serviceWorker"in navigator&&location.protocol!=="file:"){navigator.serviceWorker.register("./service-worker.js").then(reg=>{if(reg.waiting){waiting=reg.waiting;e.update.hidden=false}reg.addEventListener("updatefound",()=>{const w=reg.installing;w?.addEventListener("statechange",()=>{if(w.state==="installed"&&navigator.serviceWorker.controller){waiting=w;e.update.hidden=false;say("새 버전이 준비됐습니다. 업데이트 적용을 누르세요.")}})});navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload())}).catch(()=>say("오프라인 저장 기능을 등록하지 못했습니다.",true))}
+function net(){ $("net").textContent=navigator.onLine?"온라인":"오프라인"}addEventListener("online",net);addEventListener("offline",net);
+addEventListener("pagehide",()=>stream?.getTracks().forEach(t=>t.stop()));
+sync();draw();net();
+</script>
+</body></html>
